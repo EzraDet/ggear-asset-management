@@ -1,26 +1,21 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-noto-khmer), var(--font-inter), system-ui, sans-serif;
+  --font-heading: var(--font-kantumruy), var(--font-noto-khmer), var(--font-inter), sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-noto-khmer), var(--font-inter), system-ui, sans-serif;
+}
+
+/* កាត់បន្ថយការកាត់ស្រៈ/ជើងអក្សរខ្មែរចង្អៀតក្នុង button/input/table */
+button,
+input,
+select,
+textarea,
+th,
+td {
+  line-height: 1.65;
 }
