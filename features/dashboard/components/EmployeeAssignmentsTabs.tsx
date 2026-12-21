@@ -61,7 +61,6 @@ export function EmployeeAssignmentsTabs({
 
   return (
     <section className={`space-y-4 ${className}`}>
-      {/* Tabs */}
       <div
         role="tablist"
         aria-label="Employee assignment views"
@@ -102,7 +101,6 @@ export function EmployeeAssignmentsTabs({
         </button>
       </div>
 
-      {/* Table Content */}
       {isLoading ? (
         <TableSkeleton columns={4} rows={5} />
       ) : rows.length === 0 ? (

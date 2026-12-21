@@ -189,7 +189,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Company Asset Overview Section */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <h2 className="text-lg font-bold text-slate-900">
@@ -215,7 +214,6 @@ export default function DashboardPage() {
         />
       </section>
 
-      {/* Employee Asset Dashboard Section */}
       <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <EmployeeAssetLookup
           searchQuery={searchQuery}

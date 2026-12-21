@@ -8,7 +8,6 @@ interface DashboardLayoutProps {
 export default async function DashboardLayout({
   children,
 }: DashboardLayoutProps) {
-  // ពេលក្រោយអាចជំនួសដោយការទាញ session ពិតពី Supabase / cookie / API
   const currentUser = {
     name: "Admin",
     email: "admin@ggear.com.kh",
