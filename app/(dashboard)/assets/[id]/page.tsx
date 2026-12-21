@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -149,7 +149,7 @@ function getStatusBadgeClass(status: AssetDetailStatus) {
   }
 }
 
-export default function AssetDetailPage() {
+function AssetDetailContent() {
   const params = useParams<{ id: string }>();
   const assetIdParam = params?.id ?? "1";
 
@@ -174,8 +174,8 @@ export default function AssetDetailPage() {
             nextStatus === "Maintenance"
               ? "Maintenance"
               : nextStatus === "Assigned"
-                ? "Assigned"
-                : "Returned",
+              ? "Assigned"
+              : "Returned",
           actor: "Admin",
           note: `Status updated to ${nextStatus}.`,
         },
@@ -385,5 +385,21 @@ export default function AssetDetailPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+export default function AssetDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-4">
+          <div className="h-8 w-48 animate-pulse rounded-lg bg-slate-100" />
+          <div className="h-40 w-full animate-pulse rounded-2xl bg-slate-100" />
+          <div className="h-64 w-full animate-pulse rounded-2xl bg-slate-100" />
+        </div>
+      }
+    >
+      <AssetDetailContent />
+    </Suspense>
   );
 }
