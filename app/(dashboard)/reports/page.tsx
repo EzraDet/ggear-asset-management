@@ -411,7 +411,7 @@ export default function ReportsPage() {
           {reportType === "summary" &&
             (filteredSummary.length === 0 ? (
               <EmptyState
-                icon={FileSpreadsheet}
+                icon={<FileSpreadsheet className="h-8 w-8" />}
                 title="No summary records"
                 description="Try clearing the branch or department filter."
                 actionLabel="Reset filters"
@@ -473,7 +473,7 @@ export default function ReportsPage() {
           {reportType === "assignments" &&
             (filteredAssignments.length === 0 ? (
               <EmptyState
-                icon={FileSpreadsheet}
+                icon={<FileSpreadsheet className="h-8 w-8" />}
                 title="No assignment audit rows"
                 description="No assignment records match this branch."
                 actionLabel="Reset filters"
@@ -525,7 +525,7 @@ export default function ReportsPage() {
           {reportType === "maintenance_disposal" &&
             (filteredMaintenanceDisposal.length === 0 ? (
               <EmptyState
-                icon={FileSpreadsheet}
+                icon={<FileSpreadsheet className="h-8 w-8" />}
                 title="No maintenance or disposal items"
                 description="No records found for this branch."
                 actionLabel="Reset filters"

@@ -1,89 +1,88 @@
 "use client";
 
-import { RotateCcw, Search } from "lucide-react";
+import { Building2, Network, ChevronDown } from "lucide-react";
 
 export interface FilterOption {
   label: string;
   value: string;
 }
 
-interface OverviewFiltersProps {
-  searchQuery?: string;
-  onSearchChange?: (value: string) => void;
-  branch?: string;
-  onBranchChange?: (value: string) => void;
-  branchOptions?: FilterOption[];
-  category?: string;
-  onCategoryChange?: (value: string) => void;
-  categoryOptions?: FilterOption[];
-  onReset?: () => void;
+export interface OverviewFiltersProps {
+  branches: FilterOption[];
+  departments: FilterOption[];
+  selectedBranch: string;
+  selectedDepartment: string;
+  onBranchChange: (value: string) => void;
+  onDepartmentChange: (value: string) => void;
+  disabled?: boolean;
+  className?: string;
 }
 
 export function OverviewFilters({
-  searchQuery = "",
-  onSearchChange,
-  branch = "all",
+  branches,
+  departments,
+  selectedBranch,
+  selectedDepartment,
   onBranchChange,
-  branchOptions = [{ label: "សាខាទាំងអស់", value: "all" }],
-  category = "all",
-  onCategoryChange,
-  categoryOptions = [{ label: "ប្រភេទទាំងអស់", value: "all" }],
-  onReset,
+  onDepartmentChange,
+  disabled = false,
+  className = "",
 }: OverviewFiltersProps) {
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 md:flex-row md:items-center md:justify-between">
-      <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-        {/* Search */}
-        <div className="relative min-w-[220px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange?.(e.target.value)}
-            placeholder="ស្វែងរកតាមលេខកូដ ឈ្មោះ ឬបុគ្គលិក..."
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E61E5A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E61E5A]/15"
-          />
-        </div>
-
-        {/* Branch Filter */}
+    <div
+      className={`flex flex-wrap items-center gap-2.5 sm:gap-3 ${className}`}
+    >
+      {/* Branch Filter */}
+      <div className="relative min-w-[165px]">
+        <Building2
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600"
+          strokeWidth={1.75}
+        />
         <select
-          value={branch}
-          onChange={(e) => onBranchChange?.(e.target.value)}
           aria-label="Filter by branch"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[#E61E5A] focus:outline-none focus:ring-2 focus:ring-[#E61E5A]/15"
+          value={selectedBranch}
+          disabled={disabled}
+          onChange={(e) => onBranchChange(e.target.value)}
+          className="w-full appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-8 text-sm font-medium text-slate-800 transition-colors hover:border-slate-400 focus:border-[#4272B8] focus:outline-none focus:ring-2 focus:ring-[#4272B8]/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
         >
-          {branchOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
+          <option value="all">All Branches</option>
+          {branches.map((branch) => (
+            <option key={branch.value} value={branch.value}>
+              {branch.label}
             </option>
           ))}
         </select>
-
-        {/* Category Filter */}
-        <select
-          value={category}
-          onChange={(e) => onCategoryChange?.(e.target.value)}
-          aria-label="Filter by category"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-[#E61E5A] focus:outline-none focus:ring-2 focus:ring-[#E61E5A]/15"
-        >
-          {categoryOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+          strokeWidth={1.75}
+        />
       </div>
 
-      {onReset && (
-        <button
-          type="button"
-          onClick={onReset}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+      {/* Department Filter */}
+      <div className="relative min-w-[180px]">
+        <Network
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600"
+          strokeWidth={1.75}
+        />
+        <select
+          aria-label="Filter by department"
+          value={selectedDepartment}
+          disabled={disabled}
+          onChange={(e) => onDepartmentChange(e.target.value)}
+          className="w-full appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-8 text-sm font-medium text-slate-800 transition-colors hover:border-slate-400 focus:border-[#4272B8] focus:outline-none focus:ring-2 focus:ring-[#4272B8]/20 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
         >
-          <RotateCcw className="h-4 w-4" />
-          <span>កំណត់ឡើងវិញ</span>
-        </button>
-      )}
-    </section>
+          <option value="all">All Departments</option>
+          {departments.map((department) => (
+            <option key={department.value} value={department.value}>
+              {department.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+          strokeWidth={1.75}
+        />
+      </div>
+    </div>
   );
 }

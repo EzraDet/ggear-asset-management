@@ -52,31 +52,31 @@ const MOCK_EMPLOYEES: EmployeeRecord[] = [
         assetId: "GG-IT-0001",
         category: "Laptop",
         description: "Dell Latitude 5440",
-        status: "Assigned",
+        status: "assigned",
       },
       {
         assetId: "GG-IT-0002",
         category: "Monitor",
         description: "Dell 24-inch",
-        status: "Assigned",
+        status: "assigned",
       },
       {
         assetId: "GG-MOB-0001",
         category: "Mobile Phone",
         description: "Samsung Galaxy",
-        status: "Assigned",
+        status: "assigned",
       },
       {
         assetId: "GG-ACC-0001",
         category: "Headset",
         description: "Jabra Headset",
-        status: "Assigned",
+        status: "assigned",
       },
       {
         assetId: "GG-FUR-0001",
         category: "Furniture",
         description: "Office Chair",
-        status: "Assigned",
+        status: "assigned",
       },
     ],
     assignmentHistory: [
@@ -84,7 +84,7 @@ const MOCK_EMPLOYEES: EmployeeRecord[] = [
         assetId: "GG-IT-0009",
         category: "Laptop",
         description: "HP ProBook 450 G9",
-        status: "Returned",
+        status: "returned",
       },
     ],
   },
@@ -102,13 +102,13 @@ const MOCK_EMPLOYEES: EmployeeRecord[] = [
         assetId: "GG-IT-0014",
         category: "Laptop",
         description: "Lenovo ThinkPad T14",
-        status: "Assigned",
+        status: "assigned",
       },
       {
         assetId: "GG-MOB-0012",
         category: "Mobile Phone",
         description: "Samsung Galaxy A55",
-        status: "Assigned",
+        status: "assigned",
       },
     ],
     assignmentHistory: [],
@@ -130,7 +130,6 @@ export default function DashboardPage() {
     useState<AssetOverviewStatus>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
-  // អាចប្តូរទៅ fetch ពី API ពិតតាម selectedBranch / selectedDepartment
   const overviewStats = useMemo<AssetOverviewStats>(() => {
     if (selectedBranch === "all" && selectedDepartment === "all") {
       return BASE_STATS;

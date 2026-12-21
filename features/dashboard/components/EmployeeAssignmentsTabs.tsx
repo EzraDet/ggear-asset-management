@@ -1,153 +1,170 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Laptop, Calendar, MapPin, CheckCircle2, Clock } from "lucide-react";
+import { useState } from "react";
+import { EmptyState } from "@/components/feedback/EmptyState";
+import { TableSkeleton } from "@/components/feedback/TableSkeleton";
 
-export type AssignmentStatus = "active" | "pending_return" | "returned";
+export type AssignmentTabKey = "current" | "history";
+
+export type AssignmentStatus =
+  | "assigned"
+  | "returned"
+  | "maintenance"
+  | "pending_disposal";
 
 export interface EmployeeAssignmentItem {
-  id: string;
-  assetCode: string;
-  assetName: string;
+  assetId: string;
   category: string;
-  serialNumber?: string;
-  assignedDate: string;
-  branch?: string;
+  description: string;
   status: AssignmentStatus;
 }
 
 interface EmployeeAssignmentsTabsProps {
-  items?: EmployeeAssignmentItem[] | null;
-  onSelectItem?: (item: EmployeeAssignmentItem) => void;
+  currentAssignments: EmployeeAssignmentItem[];
+  assignmentHistory: EmployeeAssignmentItem[];
+  activeTab?: AssignmentTabKey;
+  onTabChange?: (tab: AssignmentTabKey) => void;
+  isLoading?: boolean;
+  className?: string;
 }
 
-type TabKey = "all" | AssignmentStatus;
-
-const TABS: Array<{ key: TabKey; label: string }> = [
-  { key: "all", label: "ទាំងអស់" },
-  { key: "active", label: "កំពុងកាន់" },
-  { key: "pending_return", label: "រង់ចាំប្រគល់" },
-  { key: "returned", label: "បានប្រគល់" },
-];
-
-function StatusBadge({ status }: { status: AssignmentStatus }) {
-  if (status === "active") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-        <CheckCircle2 className="h-3.5 w-3.5" />
-        កំពុងកាន់
-      </span>
-    );
-  }
-  if (status === "pending_return") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
-        <Clock className="h-3.5 w-3.5" />
-        រង់ចាំប្រគល់
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-      បានប្រគល់
-    </span>
-  );
+function getStatusClass(status: string) {
+  const normalized = status.toLowerCase();
+  if (normalized === "assigned") return "text-[#167C5B]";
+  if (normalized === "returned") return "text-slate-600";
+  if (normalized === "maintenance") return "text-amber-600";
+  if (normalized === "pending disposal" || normalized === "pending_disposal")
+    return "text-[#E61E5A]";
+  return "text-slate-700";
 }
 
 export function EmployeeAssignmentsTabs({
-  items = [],
-  onSelectItem,
+  currentAssignments,
+  assignmentHistory,
+  activeTab,
+  onTabChange,
+  isLoading = false,
+  className = "",
 }: EmployeeAssignmentsTabsProps) {
-  const [activeTab, setActiveTab] = useState<TabKey>("all");
-  const safeItems = Array.isArray(items) ? items : [];
+  const [internalTab, setInternalTab] = useState<AssignmentTabKey>("current");
+  const currentTab = activeTab ?? internalTab;
 
-  const filteredItems = useMemo(() => {
-    if (activeTab === "all") return safeItems;
-    return safeItems.filter((item) => item.status === activeTab);
-  }, [safeItems, activeTab]);
+  const handleTabClick = (tab: AssignmentTabKey) => {
+    if (onTabChange) {
+      onTabChange(tab);
+    } else {
+      setInternalTab(tab);
+    }
+  };
+
+  const rows = currentTab === "current" ? currentAssignments : assignmentHistory;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white">
-      {/* Tabs Header */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 px-4 pt-3">
-        {TABS.map((tab) => {
-          const count =
-            tab.key === "all"
-              ? safeItems.length
-              : safeItems.filter((i) => i.status === tab.key).length;
-          const isActive = activeTab === tab.key;
+    <section className={`space-y-4 ${className}`}>
+      {/* Tabs */}
+      <div
+        role="tablist"
+        aria-label="Employee assignment views"
+        className="flex items-center gap-6 border-b border-slate-200"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={currentTab === "current"}
+          onClick={() => handleTabClick("current")}
+          className={`relative pb-2.5 text-sm font-semibold transition-colors ${
+            currentTab === "current"
+              ? "text-[#335C9E]"
+              : "text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          Current Assignments
+          {currentTab === "current" && (
+            <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#335C9E]" />
+          )}
+        </button>
 
-          return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setActiveTab(tab.key)}
-              className={`inline-flex items-center gap-2 border-b-2 px-3 py-2 text-xs font-semibold transition-colors ${
-                isActive
-                  ? "border-[#E61E5A] text-[#E61E5A]"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">
-                {count}
-              </span>
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={currentTab === "history"}
+          onClick={() => handleTabClick("history")}
+          className={`relative pb-2.5 text-sm font-semibold transition-colors ${
+            currentTab === "history"
+              ? "text-[#335C9E]"
+              : "text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          Assignment History
+          {currentTab === "history" && (
+            <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#335C9E]" />
+          )}
+        </button>
       </div>
 
-      {/* Items List */}
-      <div className="divide-y divide-slate-100">
-        {filteredItems.length === 0 ? (
-          <div className="px-5 py-10 text-center text-sm text-slate-500">
-            មិនមានទិន្នន័យទ្រព្យសកម្មសម្រាប់ tab នេះទេ។
+      {/* Table Content */}
+      {isLoading ? (
+        <TableSkeleton columns={4} rows={5} />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          title={
+            currentTab === "current"
+              ? "No current assignments"
+              : "No assignment history"
+          }
+          description={
+            currentTab === "current"
+              ? "This employee currently has no assigned assets."
+              : "This employee does not have any previous assignment records."
+          }
+        />
+      ) : (
+        <div className="overflow-hidden rounded-xl border border-slate-300 bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-300 bg-white text-slate-900">
+                  <th className="border-r border-slate-300 px-4 py-3 font-semibold">
+                    Asset ID
+                  </th>
+                  <th className="border-r border-slate-300 px-4 py-3 font-semibold">
+                    Category
+                  </th>
+                  <th className="border-r border-slate-300 px-4 py-3 font-semibold">
+                    Asset Description
+                  </th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {rows.map((item) => (
+                  <tr
+                    key={`${currentTab}-${item.assetId}`}
+                    className="transition-colors hover:bg-slate-50/70"
+                  >
+                    <td className="border-r border-slate-300 px-4 py-3 font-medium text-slate-900">
+                      {item.assetId}
+                    </td>
+                    <td className="border-r border-slate-300 px-4 py-3 text-slate-800">
+                      {item.category}
+                    </td>
+                    <td className="border-r border-slate-300 px-4 py-3 text-slate-800">
+                      {item.description}
+                    </td>
+                    <td
+                      className={`px-4 py-3 font-medium ${getStatusClass(
+                        item.status
+                      )}`}
+                    >
+                      {item.status}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ) : (
-          filteredItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectItem?.(item)}
-              className="flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                  <Laptop className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900">
-                      {item.assetName}
-                    </span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
-                      {item.assetCode}
-                    </span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                    <span>{item.category}</span>
-                    {item.serialNumber && <span>SN: {item.serialNumber}</span>}
-                    {item.branch && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3 w-3" />
-                        {item.branch}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3 w-3" />
-                      {item.assignedDate}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="sm:shrink-0">
-                <StatusBadge status={item.status} />
-              </div>
-            </button>
-          ))
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </section>
   );
 }
