@@ -18,6 +18,10 @@ interface DashboardShellProps {
   children: ReactNode;
   userEmail?: string | null;
   userRole?: string | null;
+  headerTitle?: string;
+  headerSubtitle?: string;
+  adminName?: string;
+  adminEmail?: string;
 }
 
 interface NavItem {
@@ -39,9 +43,16 @@ export function DashboardShell({
   children,
   userEmail,
   userRole = "Admin Session",
+  headerTitle,
+  headerSubtitle,
+  adminName,
+  adminEmail,
 }: DashboardShellProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const resolvedEmail = adminEmail ?? userEmail ?? null;
+  const resolvedTitle = headerTitle ?? "GGEAR Fixed Asset Management System";
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -79,7 +90,10 @@ export function DashboardShell({
         </button>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label="Main navigation">
+      <nav
+        className="flex-1 space-y-1 overflow-y-auto p-3"
+        aria-label="Main navigation"
+      >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = isNavActive(item);
@@ -132,8 +146,8 @@ export function DashboardShell({
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -143,16 +157,35 @@ export function DashboardShell({
               <Menu className="h-5 w-5" />
             </button>
 
-            <h1 className="truncate text-sm font-semibold text-slate-800 sm:text-base">
-              GGEAR Fixed Asset Management System
-            </h1>
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-semibold text-slate-800 sm:text-base">
+                {resolvedTitle}
+              </h1>
+              {headerSubtitle && (
+                <p className="truncate text-xs text-slate-500">
+                  {headerSubtitle}
+                </p>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {userEmail && (
-              <span className="hidden max-w-[220px] truncate text-xs text-slate-500 sm:inline">
-                {userEmail}
-              </span>
+          <div className="flex shrink-0 items-center gap-2.5">
+            {(adminName || resolvedEmail) && (
+              <div
+                className="hidden text-right sm:block"
+                title={resolvedEmail ?? adminName}
+              >
+                {adminName && (
+                  <p className="max-w-[180px] truncate text-xs font-medium text-slate-700">
+                    {adminName}
+                  </p>
+                )}
+                {resolvedEmail && (
+                  <p className="max-w-[220px] truncate text-[11px] text-slate-500">
+                    {resolvedEmail}
+                  </p>
+                )}
+              </div>
             )}
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
               {userRole}
