@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Download, Printer, FileSpreadsheet, RotateCcw } from "lucide-react";
 import { EmptyState } from "@/components/feedback/EmptyState";
 
@@ -14,7 +14,7 @@ interface SummaryReportRow {
   available: number;
   maintenance: number;
   pendingDisposal: number;
-  estimatedValueUsd: number;
+  estimatedValueUsd: string | number;
 }
 
 interface AssignmentAuditRow {
@@ -25,7 +25,7 @@ interface AssignmentAuditRow {
   employeeName: string;
   branch: string;
   assignedDate: string;
-  status: "Assigned" | "Returned";
+  status: string;
 }
 
 interface MaintenanceDisposalRow {
@@ -33,107 +33,10 @@ interface MaintenanceDisposalRow {
   category: string;
   description: string;
   branch: string;
-  condition: "Maintenance" | "Pending Disposal";
+  condition: string;
   lastUpdated: string;
-  estimatedValueUsd: number;
+  estimatedValueUsd: string | number;
 }
-
-const SUMMARY_ROWS: SummaryReportRow[] = [
-  {
-    branch: "Head Office",
-    department: "Finance",
-    totalAssets: 320,
-    assigned: 285,
-    available: 24,
-    maintenance: 8,
-    pendingDisposal: 3,
-    estimatedValueUsd: 198400,
-  },
-  {
-    branch: "Head Office",
-    department: "IT",
-    totalAssets: 490,
-    assigned: 390,
-    available: 76,
-    maintenance: 17,
-    pendingDisposal: 7,
-    estimatedValueUsd: 342100,
-  },
-  {
-    branch: "Chbar Ampov",
-    department: "HR & Admin",
-    totalAssets: 260,
-    assigned: 185,
-    available: 62,
-    maintenance: 10,
-    pendingDisposal: 3,
-    estimatedValueUsd: 118500,
-  },
-  {
-    branch: "Chbar Ampov",
-    department: "IT",
-    totalAssets: 180,
-    assigned: 120,
-    available: 48,
-    maintenance: 10,
-    pendingDisposal: 2,
-    estimatedValueUsd: 96200,
-  },
-];
-
-const ASSIGNMENT_ROWS: AssignmentAuditRow[] = [
-  {
-    recordId: "ASG-101",
-    assetId: "GG-IT-0001",
-    assetDescription: "Dell Latitude 5440",
-    employeeId: "EMP-001",
-    employeeName: "Employee A",
-    branch: "Head Office",
-    assignedDate: "2026-01-15",
-    status: "Assigned",
-  },
-  {
-    recordId: "ASG-102",
-    assetId: "GG-IT-0002",
-    assetDescription: "Dell 24-inch",
-    employeeId: "EMP-001",
-    employeeName: "Employee A",
-    branch: "Head Office",
-    assignedDate: "2026-01-15",
-    status: "Assigned",
-  },
-  {
-    recordId: "ASG-099",
-    assetId: "GG-IT-0009",
-    assetDescription: "HP ProBook 450 G9",
-    employeeId: "EMP-002",
-    employeeName: "Employee B",
-    branch: "Chbar Ampov",
-    assignedDate: "2025-05-10",
-    status: "Returned",
-  },
-];
-
-const MAINTENANCE_DISPOSAL_ROWS: MaintenanceDisposalRow[] = [
-  {
-    assetId: "GG-PRN-0004",
-    category: "Printer",
-    description: "HP LaserJet Pro",
-    branch: "Chbar Ampov",
-    condition: "Maintenance",
-    lastUpdated: "2026-11-28",
-    estimatedValueUsd: 420,
-  },
-  {
-    assetId: "GG-IT-0003",
-    category: "Desktop",
-    description: "OptiPlex 3080 (Old)",
-    branch: "Head Office",
-    condition: "Pending Disposal",
-    lastUpdated: "2026-12-04",
-    estimatedValueUsd: 180,
-  },
-];
 
 function escapeCsvCell(value: string | number) {
   const str = String(value ?? "");
@@ -143,7 +46,11 @@ function escapeCsvCell(value: string | number) {
   return str;
 }
 
-function downloadCsv(filename: string, headers: string[], rows: (string | number)[][]) {
+function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number)[][]
+) {
   const csvLines = [
     headers.map(escapeCsvCell).join(","),
     ...rows.map((row) => row.map(escapeCsvCell).join(",")),
@@ -159,43 +66,55 @@ function downloadCsv(filename: string, headers: string[], rows: (string | number
   URL.revokeObjectURL(url);
 }
 
-export default function ReportsPage() {
+function ReportsContent() {
   const [reportType, setReportType] = useState<ReportType>("summary");
   const [branchFilter, setBranchFilter] = useState("all");
   const [departmentFilter, setDepartmentFilter] = useState("all");
 
-  const filteredSummary = useMemo(() => {
-    return SUMMARY_ROWS.filter((row) => {
-      const matchBranch = branchFilter === "all" || row.branch === branchFilter;
-      const matchDept =
-        departmentFilter === "all" || row.department === departmentFilter;
-      return matchBranch && matchDept;
-    });
-  }, [branchFilter, departmentFilter]);
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const filteredAssignments = useMemo(() => {
-    return ASSIGNMENT_ROWS.filter(
-      (row) => branchFilter === "all" || row.branch === branchFilter
-    );
-  }, [branchFilter]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
 
-  const filteredMaintenanceDisposal = useMemo(() => {
-    return MAINTENANCE_DISPOSAL_ROWS.filter(
-      (row) => branchFilter === "all" || row.branch === branchFilter
-    );
-  }, [branchFilter]);
+    const params = new URLSearchParams({ type: reportType });
+    if (branchFilter !== "all") params.set("branch", branchFilter);
+    if (departmentFilter !== "all") params.set("department", departmentFilter);
+
+    fetch(`/api/reports?${params.toString()}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        setRows(Array.isArray(data.rows) ? data.rows : []);
+      })
+      .catch((err) => console.error("Failed to load report:", err))
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reportType, branchFilter, departmentFilter]);
+
+  const summaryRows = rows as SummaryReportRow[];
+  const assignmentRows = rows as AssignmentAuditRow[];
+  const maintenanceRows = rows as MaintenanceDisposalRow[];
 
   const summaryTotals = useMemo(() => {
-    return filteredSummary.reduce(
+    return summaryRows.reduce(
       (acc, row) => ({
-        totalAssets: acc.totalAssets + row.totalAssets,
-        assigned: acc.assigned + row.assigned,
-        pendingDisposal: acc.pendingDisposal + row.pendingDisposal,
-        estimatedValueUsd: acc.estimatedValueUsd + row.estimatedValueUsd,
+        totalAssets: acc.totalAssets + Number(row.totalAssets ?? 0),
+        assigned: acc.assigned + Number(row.assigned ?? 0),
+        pendingDisposal:
+          acc.pendingDisposal + Number(row.pendingDisposal ?? 0),
+        estimatedValueUsd:
+          acc.estimatedValueUsd + Number(row.estimatedValueUsd ?? 0),
       }),
       { totalAssets: 0, assigned: 0, pendingDisposal: 0, estimatedValueUsd: 0 }
     );
-  }, [filteredSummary]);
+  }, [summaryRows]);
 
   const handleExportCsv = () => {
     const today = new Date().toISOString().slice(0, 10);
@@ -213,7 +132,7 @@ export default function ReportsPage() {
           "Pending Disposal",
           "Estimated Value (USD)",
         ],
-        filteredSummary.map((r) => [
+        summaryRows.map((r) => [
           r.branch,
           r.department,
           r.totalAssets,
@@ -221,7 +140,7 @@ export default function ReportsPage() {
           r.available,
           r.maintenance,
           r.pendingDisposal,
-          r.estimatedValueUsd,
+          Number(r.estimatedValueUsd ?? 0),
         ])
       );
       return;
@@ -240,7 +159,7 @@ export default function ReportsPage() {
           "Assigned Date",
           "Status",
         ],
-        filteredAssignments.map((r) => [
+        assignmentRows.map((r) => [
           r.recordId,
           r.assetId,
           r.assetDescription,
@@ -265,14 +184,14 @@ export default function ReportsPage() {
         "Last Updated",
         "Estimated Value (USD)",
       ],
-      filteredMaintenanceDisposal.map((r) => [
+      maintenanceRows.map((r) => [
         r.assetId,
         r.category,
         r.description,
         r.branch,
         r.condition,
         r.lastUpdated,
-        r.estimatedValueUsd,
+        Number(r.estimatedValueUsd ?? 0),
       ])
     );
   };
@@ -328,8 +247,7 @@ export default function ReportsPage() {
               Asset Reports &amp; Exports
             </h2>
             <p className="text-sm text-slate-500">
-              Generate audit tables and export CSV files for finance or IT
-              review.
+              Generate audit tables and export CSV files from live database.
             </p>
           </div>
 
@@ -375,8 +293,8 @@ export default function ReportsPage() {
             className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-[#4272B8] focus:outline-none"
           >
             <option value="all">All Branches</option>
-            <option value="Head Office">Head Office</option>
-            <option value="Chbar Ampov">Chbar Ampov</option>
+            <option value="head-office">Head Office</option>
+            <option value="chbar-ampov">Chbar Ampov</option>
           </select>
 
           <select
@@ -387,9 +305,9 @@ export default function ReportsPage() {
             className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-[#4272B8] focus:outline-none disabled:bg-slate-100 disabled:text-slate-400"
           >
             <option value="all">All Departments</option>
-            <option value="Finance">Finance</option>
-            <option value="IT">IT</option>
-            <option value="HR & Admin">HR &amp; Admin</option>
+            <option value="finance">Finance</option>
+            <option value="it">IT</option>
+            <option value="hr-admin">HR &amp; Admin</option>
           </select>
         </div>
 
@@ -408,8 +326,12 @@ export default function ReportsPage() {
 
         {/* Report Table */}
         <div className="mt-5">
-          {reportType === "summary" &&
-            (filteredSummary.length === 0 ? (
+          {loading ? (
+            <div className="py-10 text-center text-sm text-slate-500">
+              Loading report data...
+            </div>
+          ) : reportType === "summary" ? (
+            summaryRows.length === 0 ? (
               <EmptyState
                 icon={<FileSpreadsheet className="h-8 w-8" />}
                 title="No summary records"
@@ -436,8 +358,8 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 bg-white">
-                      {filteredSummary.map((row) => (
-                        <tr key={`${row.branch}-${row.department}`}>
+                      {summaryRows.map((row, idx) => (
+                        <tr key={`${row.branch}-${row.department}-${idx}`}>
                           <td className="px-4 py-3 font-medium text-slate-900">
                             {row.branch}
                           </td>
@@ -460,7 +382,10 @@ export default function ReportsPage() {
                             {row.pendingDisposal}
                           </td>
                           <td className="px-4 py-3 text-right font-medium text-slate-900">
-                            ${row.estimatedValueUsd.toLocaleString("en-US")}
+                            $
+                            {Number(row.estimatedValueUsd ?? 0).toLocaleString(
+                              "en-US"
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -468,10 +393,9 @@ export default function ReportsPage() {
                   </table>
                 </div>
               </div>
-            ))}
-
-          {reportType === "assignments" &&
-            (filteredAssignments.length === 0 ? (
+            )
+          ) : reportType === "assignments" ? (
+            assignmentRows.length === 0 ? (
               <EmptyState
                 icon={<FileSpreadsheet className="h-8 w-8" />}
                 title="No assignment audit rows"
@@ -489,13 +413,15 @@ export default function ReportsPage() {
                         <th className="px-4 py-3 font-semibold">Asset</th>
                         <th className="px-4 py-3 font-semibold">Employee</th>
                         <th className="px-4 py-3 font-semibold">Branch</th>
-                        <th className="px-4 py-3 font-semibold">Assigned Date</th>
+                        <th className="px-4 py-3 font-semibold">
+                          Assigned Date
+                        </th>
                         <th className="px-4 py-3 font-semibold">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 bg-white">
-                      {filteredAssignments.map((row) => (
-                        <tr key={row.recordId}>
+                      {assignmentRows.map((row, idx) => (
+                        <tr key={`${row.recordId}-${idx}`}>
                           <td className="px-4 py-3 font-mono text-xs text-slate-700">
                             {row.recordId}
                           </td>
@@ -520,73 +446,84 @@ export default function ReportsPage() {
                   </table>
                 </div>
               </div>
-            ))}
-
-          {reportType === "maintenance_disposal" &&
-            (filteredMaintenanceDisposal.length === 0 ? (
-              <EmptyState
-                icon={<FileSpreadsheet className="h-8 w-8" />}
-                title="No maintenance or disposal items"
-                description="No records found for this branch."
-                actionLabel="Reset filters"
-                onAction={resetFilters}
-              />
-            ) : (
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
-                        <th className="px-4 py-3 font-semibold">Asset ID</th>
-                        <th className="px-4 py-3 font-semibold">Category</th>
-                        <th className="px-4 py-3 font-semibold">Description</th>
-                        <th className="px-4 py-3 font-semibold">Branch</th>
-                        <th className="px-4 py-3 font-semibold">Condition</th>
-                        <th className="px-4 py-3 font-semibold">Last Updated</th>
-                        <th className="px-4 py-3 text-right font-semibold">
-                          Est. Value
-                        </th>
+            )
+          ) : maintenanceRows.length === 0 ? (
+            <EmptyState
+              icon={<FileSpreadsheet className="h-8 w-8" />}
+              title="No maintenance or disposal items"
+              description="No records found for this branch."
+              actionLabel="Reset filters"
+              onAction={resetFilters}
+            />
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-200">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
+                      <th className="px-4 py-3 font-semibold">Asset ID</th>
+                      <th className="px-4 py-3 font-semibold">Category</th>
+                      <th className="px-4 py-3 font-semibold">Description</th>
+                      <th className="px-4 py-3 font-semibold">Branch</th>
+                      <th className="px-4 py-3 font-semibold">Condition</th>
+                      <th className="px-4 py-3 font-semibold">Last Updated</th>
+                      <th className="px-4 py-3 text-right font-semibold">
+                        Est. Value
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 bg-white">
+                    {maintenanceRows.map((row, idx) => (
+                      <tr key={`${row.assetId}-${idx}`}>
+                        <td className="px-4 py-3 font-semibold text-slate-900">
+                          {row.assetId}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {row.category}
+                        </td>
+                        <td className="px-4 py-3 text-slate-800">
+                          {row.description}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">
+                          {row.branch}
+                        </td>
+                        <td
+                          className={`px-4 py-3 font-semibold ${
+                            row.condition === "Pending Disposal"
+                              ? "text-[#E61E5A]"
+                              : "text-amber-700"
+                          }`}
+                        >
+                          {row.condition}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {row.lastUpdated}
+                        </td>
+                        <td className="px-4 py-3 text-right font-medium text-slate-900">
+                          $
+                          {Number(row.estimatedValueUsd ?? 0).toLocaleString(
+                            "en-US"
+                          )}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200 bg-white">
-                      {filteredMaintenanceDisposal.map((row) => (
-                        <tr key={row.assetId}>
-                          <td className="px-4 py-3 font-semibold text-slate-900">
-                            {row.assetId}
-                          </td>
-                          <td className="px-4 py-3 text-slate-700">
-                            {row.category}
-                          </td>
-                          <td className="px-4 py-3 text-slate-800">
-                            {row.description}
-                          </td>
-                          <td className="px-4 py-3 text-slate-700">
-                            {row.branch}
-                          </td>
-                          <td
-                            className={`px-4 py-3 font-semibold ${
-                              row.condition === "Pending Disposal"
-                                ? "text-[#E61E5A]"
-                                : "text-amber-700"
-                            }`}
-                          >
-                            {row.condition}
-                          </td>
-                          <td className="px-4 py-3 text-slate-600">
-                            {row.lastUpdated}
-                          </td>
-                          <td className="px-4 py-3 text-right font-medium text-slate-900">
-                            ${row.estimatedValueUsd.toLocaleString("en-US")}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
+            </div>
+          )}
         </div>
       </section>
     </div>
+  );
+}
+
+export default function ReportsPage() {
+  return (
+    <Suspense
+      fallback={<div className="p-6 text-sm text-slate-500">Loading...</div>}
+    >
+      <ReportsContent />
+    </Suspense>
   );
 }
