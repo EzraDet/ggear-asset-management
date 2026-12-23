@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import {
   OverviewFilters,
   type FilterOption,
@@ -20,162 +20,100 @@ import {
 } from "@/features/dashboard/components/EmployeeAssignmentsTabs";
 
 interface EmployeeRecord extends EmployeeProfile {
+  id?: number;
   branch: string;
   department: string;
+  currentAssignedCount: number;
   currentAssignments: EmployeeAssignmentItem[];
   assignmentHistory: EmployeeAssignmentItem[];
 }
 
 const BRANCH_OPTIONS: FilterOption[] = [
+  { label: "All Branches", value: "all" },
   { label: "Head Office", value: "head-office" },
   { label: "Chbar Ampov", value: "chbar-ampov" },
 ];
 
 const DEPARTMENT_OPTIONS: FilterOption[] = [
+  { label: "All Departments", value: "all" },
   { label: "Finance", value: "finance" },
   { label: "IT", value: "it" },
   { label: "HR & Admin", value: "hr-admin" },
 ];
 
-const MOCK_EMPLOYEES: EmployeeRecord[] = [
-  {
-    employeeId: "EMP-001",
-    name: "Employee A",
-    jobTitle: "Finance Officer",
-    location: "Head Office",
-    contact: "Company Phone: 012 xxx xxx",
-    branch: "head-office",
-    department: "finance",
-    currentAssignedCount: 5,
-    currentAssignments: [
-      {
-        assetId: "GG-IT-0001",
-        category: "Laptop",
-        description: "Dell Latitude 5440",
-        status: "assigned",
-      },
-      {
-        assetId: "GG-IT-0002",
-        category: "Monitor",
-        description: "Dell 24-inch",
-        status: "assigned",
-      },
-      {
-        assetId: "GG-MOB-0001",
-        category: "Mobile Phone",
-        description: "Samsung Galaxy",
-        status: "assigned",
-      },
-      {
-        assetId: "GG-ACC-0001",
-        category: "Headset",
-        description: "Jabra Headset",
-        status: "assigned",
-      },
-      {
-        assetId: "GG-FUR-0001",
-        category: "Furniture",
-        description: "Office Chair",
-        status: "assigned",
-      },
-    ],
-    assignmentHistory: [
-      {
-        assetId: "GG-IT-0009",
-        category: "Laptop",
-        description: "HP ProBook 450 G9",
-        status: "returned",
-      },
-    ],
-  },
-  {
-    employeeId: "EMP-002",
-    name: "Employee B",
-    jobTitle: "IT Support",
-    location: "Chbar Ampov",
-    contact: "Company Phone: 017 xxx xxx",
-    branch: "chbar-ampov",
-    department: "it",
-    currentAssignedCount: 2,
-    currentAssignments: [
-      {
-        assetId: "GG-IT-0014",
-        category: "Laptop",
-        description: "Lenovo ThinkPad T14",
-        status: "assigned",
-      },
-      {
-        assetId: "GG-MOB-0012",
-        category: "Mobile Phone",
-        description: "Samsung Galaxy A55",
-        status: "assigned",
-      },
-    ],
-    assignmentHistory: [],
-  },
-];
-
-const BASE_STATS: AssetOverviewStats = {
-  totalAssets: 1250,
-  assigned: 980,
-  available: 210,
-  maintenance: 45,
-  pendingDisposal: 15,
+const EMPTY_STATS: AssetOverviewStats = {
+  totalAssets: 0,
+  assigned: 0,
+  available: 0,
+  maintenance: 0,
+  pendingDisposal: 0,
 };
 
-export default function DashboardPage() {
+function DashboardContent() {
   const [selectedBranch, setSelectedBranch] = useState("all");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
   const [selectedStatus, setSelectedStatus] =
     useState<AssetOverviewStatus>("all");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const overviewStats = useMemo<AssetOverviewStats>(() => {
-    if (selectedBranch === "all" && selectedDepartment === "all") {
-      return BASE_STATS;
-    }
+  const [overviewStats, setOverviewStats] =
+    useState<AssetOverviewStats>(EMPTY_STATS);
+  const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(true);
 
-    const factor =
-      selectedBranch !== "all" && selectedDepartment !== "all" ? 0.2 : 0.4;
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (selectedBranch !== "all") params.set("branch", selectedBranch);
+    if (selectedDepartment !== "all")
+      params.set("department", selectedDepartment);
 
-    return {
-      totalAssets: Math.round(BASE_STATS.totalAssets * factor),
-      assigned: Math.round(BASE_STATS.assigned * factor),
-      available: Math.round(BASE_STATS.available * factor),
-      maintenance: Math.round(BASE_STATS.maintenance * factor),
-      pendingDisposal: Math.max(
-        1,
-        Math.round(BASE_STATS.pendingDisposal * factor)
-      ),
-    };
+    fetch(`/api/dashboard/stats?${params.toString()}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!data.error) {
+          setOverviewStats({
+            totalAssets: Number(data.totalAssets ?? 0),
+            assigned: Number(data.assigned ?? 0),
+            available: Number(data.available ?? 0),
+            maintenance: Number(data.maintenance ?? 0),
+            pendingDisposal: Number(data.pendingDisposal ?? 0),
+          });
+        }
+      })
+      .catch((err) => console.error("Failed to load stats:", err));
   }, [selectedBranch, selectedDepartment]);
 
+  useEffect(() => {
+    let active = true;
+    setLoadingEmployees(true);
+
+    const params = new URLSearchParams();
+    if (selectedBranch !== "all") params.set("branch", selectedBranch);
+    if (selectedDepartment !== "all")
+      params.set("department", selectedDepartment);
+    if (searchQuery.trim()) params.set("q", searchQuery.trim());
+
+    fetch(`/api/dashboard/employees?${params.toString()}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (Array.isArray(data.employees)) {
+          setEmployees(data.employees);
+        }
+      })
+      .catch((err) => console.error("Failed to load employees:", err))
+      .finally(() => {
+        if (active) setLoadingEmployees(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedBranch, selectedDepartment, searchQuery]);
+
   const matchedEmployee = useMemo<EmployeeRecord | null>(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    const filteredByScope = MOCK_EMPLOYEES.filter((emp) => {
-      const matchBranch =
-        selectedBranch === "all" || emp.branch === selectedBranch;
-      const matchDept =
-        selectedDepartment === "all" || emp.department === selectedDepartment;
-      return matchBranch && matchDept;
-    });
-
-    const pool = filteredByScope.length > 0 ? filteredByScope : MOCK_EMPLOYEES;
-
-    if (!q) {
-      return pool[0] ?? MOCK_EMPLOYEES[0] ?? null;
-    }
-
-    return (
-      MOCK_EMPLOYEES.find(
-        (emp) =>
-          emp.employeeId.toLowerCase().includes(q) ||
-          emp.name.toLowerCase().includes(q) ||
-          emp.jobTitle.toLowerCase().includes(q)
-      ) ?? null
-    );
-  }, [searchQuery, selectedBranch, selectedDepartment]);
+    return employees[0] ?? null;
+  }, [employees]);
 
   const filteredCurrentAssignments = useMemo(() => {
     if (!matchedEmployee) return [];
@@ -221,13 +159,36 @@ export default function DashboardPage() {
           employee={matchedEmployee}
         />
 
-        {matchedEmployee && (
+        {loadingEmployees ? (
+          <div className="py-8 text-center text-sm text-slate-500">
+            Loading employee assignments...
+          </div>
+        ) : matchedEmployee ? (
           <EmployeeAssignmentsTabs
             currentAssignments={filteredCurrentAssignments}
             assignmentHistory={matchedEmployee.assignmentHistory}
           />
+        ) : (
+          <div className="py-8 text-center text-sm text-slate-500">
+            No employee found for the current filter.
+          </div>
         )}
       </section>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-4">
+          <div className="h-32 w-full animate-pulse rounded-2xl bg-slate-100" />
+          <div className="h-64 w-full animate-pulse rounded-2xl bg-slate-100" />
+        </div>
+      }
+    >
+      <DashboardContent />
+    </Suspense>
   );
 }
