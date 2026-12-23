@@ -1,9 +1,23 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+
+  // អនុញ្ញាតរូបភាពពី Domain ផ្លូវការ (ប្រសិនបើប្រើ next/image)
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "asset-management.ggeargroup.com",
+      },
+      {
+        protocol: "http",
+        hostname: "localhost",
+      },
+    ],
+  },
+
   turbopack: {
     rules: {
       "*.css": {
