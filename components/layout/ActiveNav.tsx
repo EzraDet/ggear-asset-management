@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   Package,
   UserCheck,
+  Users,
   FileBarChart2,
   PlusCircle,
 } from "lucide-react";
@@ -22,6 +23,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/assets", label: "Asset Register", icon: Package, exact: true },
   { href: "/assets/new", label: "New Asset", icon: PlusCircle },
   { href: "/assignments", label: "Assignments", icon: UserCheck },
+  { href: "/employees", label: "Employees", icon: Users },
   { href: "/reports", label: "Reports", icon: FileBarChart2 },
 ];
 

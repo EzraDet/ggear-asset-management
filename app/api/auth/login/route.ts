@@ -1,104 +1,73 @@
-import { createHmac } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
+import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { query } from "@/lib/db";
+import { signSession } from "@/lib/auth/jwt";
 
 const SESSION_COOKIE_NAME = "ggear_session";
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 hours
-
-const loginSchema = z.object({
-  email: z.string().trim().email("សូមបញ្ចូលអ៊ីមែលឱ្យបានត្រឹមត្រូវ។"),
-  password: z.string().min(1, "សូមបញ្ចូលលេខសម្ងាត់។"),
-});
-
-function getSigningSecret(): string {
-  return (
-    process.env.AUTH_SESSION_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    "dev-only-ggear-session-secret-change-in-production"
-  );
-}
-
-function signSessionPayload(payloadBase64Url: string): string {
-  const signature = createHmac("sha256", getSigningSecret())
-    .update(payloadBase64Url)
-    .digest("base64url");
-
-  return `${payloadBase64Url}.${signature}`;
-}
-
-function isHttpsRequest(request: NextRequest): boolean {
-  const forwardedProto = request.headers.get("x-forwarded-proto");
-  if (forwardedProto) {
-    return forwardedProto.split(",")[0].trim() === "https";
-  }
-  return request.nextUrl.protocol === "https:";
-}
 
 export async function POST(request: NextRequest) {
-  const rawBody = await request.json().catch(() => null);
-  const parsed = loginSchema.safeParse(rawBody);
+  try {
+    const { email, password } = await request.json();
 
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "អ៊ីមែល ឬលេខសម្ងាត់មិនត្រឹមត្រូវ។",
-        issues: parsed.error.flatten().fieldErrors,
-      },
-      { status: 400, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
-  const { email, password } = parsed.data;
-  const normalizedEmail = email.toLowerCase();
-
-  // Optional env-based credential check for local/staging demos.
-  // Replace with Supabase Auth / DB verification when wiring real auth.
-  const configuredEmail = process.env.DEMO_ADMIN_EMAIL?.trim().toLowerCase();
-  const configuredPassword = process.env.DEMO_ADMIN_PASSWORD;
-
-  if (configuredEmail && configuredPassword) {
-    const isValid =
-      normalizedEmail === configuredEmail && password === configuredPassword;
-    if (!isValid) {
+    if (!email || !password) {
       return NextResponse.json(
-        { ok: false, error: "អ៊ីមែល ឬលេខសម្ងាត់មិនត្រឹមត្រូវ។" },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
+        { error: "Email and password are required" },
+        { status: 400 }
       );
     }
-  }
 
-  const now = Date.now();
-  const payload = {
-    email: normalizedEmail,
-    role: "admin",
-    iat: now,
-    exp: now + SESSION_MAX_AGE_SECONDS * 1000,
-  };
+    const result = await query(
+      `SELECT id, email, password_hash, name, role FROM users WHERE email = $1 LIMIT 1`,
+      [email.trim().toLowerCase()]
+    );
 
-  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString(
-    "base64url",
-  );
-  const signedCookieValue = signSessionPayload(encodedPayload);
+    if (result.rows.length === 0) {
+      return NextResponse.json(
+        { error: "Invalid email or password" },
+        { status: 401 }
+      );
+    }
 
-  const response = NextResponse.json(
-    {
-      ok: true,
+    const user = result.rows[0];
+    const valid = await bcrypt.compare(password, user.password_hash);
+
+    if (!valid) {
+      return NextResponse.json(
+        { error: "Invalid email or password" },
+        { status: 401 }
+      );
+    }
+
+    const sessionValue = await signSession({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    });
+
+    const response = NextResponse.json({
+      success: true,
       user: {
-        email: payload.email,
-        role: payload.role,
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
       },
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+    });
 
-  response.cookies.set(SESSION_COOKIE_NAME, signedCookieValue, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    secure: isHttpsRequest(request),
-    maxAge: SESSION_MAX_AGE_SECONDS,
-  });
+    response.cookies.set({
+      name: SESSION_COOKIE_NAME,
+      value: sessionValue,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
 
-  return response;
+    return response;
+  } catch (error) {
+    console.error("Login API error:", error);
+    return NextResponse.json({ error: "Login failed" }, { status: 500 });
+  }
 }

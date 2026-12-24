@@ -135,9 +135,9 @@ export function EmployeeAssignmentsTabs({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {rows.map((item) => (
+                {rows.map((item, index) => (
                   <tr
-                    key={`${currentTab}-${item.assetId}`}
+                    key={`${currentTab}-${item.assetId}-${index}`}
                     className="transition-colors hover:bg-slate-50/70"
                   >
                     <td className="border-r border-slate-300 px-4 py-3 font-medium text-slate-900">
